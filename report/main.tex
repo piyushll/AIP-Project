@@ -1,0 +1,309 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{mathtools}
+\usepackage{geometry}
+\usepackage{float}
+
+\geometry{margin=1in}
+
+\title{Heterogeneity-Aware Group Testing Strategies}
+\author{} % Can add author names if needed
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% \begin{abstract}
+% % \input{abstract} - Removed as file deleted
+% % Abstract content should be added here directly if needed.
+% \end{abstract}
+
+% \tableofcontents
+% \newpage
+
+\section{Introduction}
+% \input{introduction} - Removed as file deleted
+% Introduction content should be added here directly if needed.
+Group testing offers a time- and cost-efficient diagnostic strategy, particularly relevant during pandemics like COVID-19, by pooling samples. Standard methods often ignore auxiliary information (e.g., demographics, symptoms), but population heterogeneity can be modeled as clusters with different prevalence rates. We demonstrate that exploiting this heterogeneity improves group testing efficiency. We focus on two-stage algorithms, where Stage 1 identifies negatives via pooling and Stage 2 uses individual testing. We show efficiency gains relate to the concavity of the test count function, optimize parameters for the doubly constant algorithm, provide heterogeneity-aware lower bounds, and present numerical comparisons. This report details an implementation and analysis based on the work presented in "Heterogeneity Aware Two-Stage Group Testing" by M. Attia, W. Chang, and R. Tandon, published in IEEE Transactions on Signal Processing, Vol. 69, pp. 3977-3990, July 2021 \cite{Attia2021}.
+
+\section{Methodology}
+% \input{methodology} - Removed as file deleted
+% Methodology content should be added here directly if needed.
+\subsection{Derivation of Expected Number of Tests for Group Testing Algorithms}
+
+\subsubsection{Dorfman's Algorithm}
+\textbf{Description:} Dorfman's algorithm partitions $N$ samples into $N/s$ disjoint pools of size $s$. Each pool is tested once; positive pools trigger individual testing for their members.
+
+The expected normalized number of tests:
+\begin{equation}
+T(p, \psi^{\text{Dorfman}}_p = s) = \frac{1}{s} + 1 - (1 - p)^s
+\end{equation}
+
+\textbf{Proof:} Normalized Stage 1 tests are $1/s$. Stage 2 tests samples in positive pools (probability $1-(1-p)^s$), adding $1-(1-p)^s$ to the normalized count. The optimal $s^* \approx 1/\sqrt{p}$ minimizes this.
+
+\subsubsection{Bernoulli Sampling Algorithm}
+\textbf{Description:} Each sample is included in each of the $T_1$ Stage 1 tests with probability $\pi = \min\{1, 1/(Np)\}$. Samples in positive tests (and not cleared by negative tests) undergo individual testing in Stage 2.
+
+The expected normalized number of tests:
+\begin{equation}
+T(p, \psi^{\text{Bernoulli}}_p = \pi) = 
+\begin{cases}
+p + ep \ln \left(\frac{1-p}{p}\right), & \pi = \frac{1}{Np} \\
+\frac{1}{N} + 1 - (1 - p)^N, & \pi = 1
+\end{cases}
+\end{equation}
+
+\textbf{Proof:} 
+For $\pi = 1/(Np)$: The formula $p + ep \ln \left(\frac{1-p}{p}\right)$ results from optimizing $T_1$, often via information-theoretic analysis or approximation.
+
+For $\pi = 1$: This is equivalent to Dorfman's with $s = N$, giving $\frac{1}{N} + 1 - (1 - p)^N$.
+
+\subsubsection{Constant Tests per Sample (CTS)}
+\textbf{Description:} Stage 1 has $r-1$ rounds. Each sample participates in exactly one randomly selected test per round. Average pool size is $\bar{s} = N(r-1)/T_1$. Stage 2 tests samples not classified as negative.
+
+The expected normalized number of tests:
+\begin{equation}
+T(p, \psi^{\text{CTS}}_p = (r, \bar{s})) = \frac{r - 1}{\bar{s}} + p + (1 - p)(1 - e^{-p\bar{s}})^{r-1}
+\end{equation}
+
+\textbf{Proof:} Normalized Stage 1 cost is $\frac{r-1}{\bar{s}}$. Stage 2 tests positive samples (prob $p$) or negative samples where all $r-1$ containing pools tested positive. A pool with a negative sample tests positive with approximate probability $1 - e^{-p\bar{s}}$ (for large $\bar{s}$). The probability all $r-1$ pools test positive is $(1 - e^{-p\bar{s}})^{r-1}$.
+
+\subsubsection{Doubly Constant Algorithm}
+\textbf{Description:} Stage 1 has $r-1$ rounds. Samples are equally partitioned into disjoint pools of exactly $s$ samples. Each sample participates in $r-1$ tests (one per round). Stage 2 tests samples not cleared by any negative pool.
+
+The expected normalized number of tests:
+\begin{equation}
+T(p, \psi^{\text{Doubly}}_p = (r, s)) = \frac{r - 1}{s} + p + (1 - p)(1 - (1 - p)^{s-1})^{r-1}
+\end{equation}
+
+\textbf{Proof:} Normalized Stage 1 tests are $\frac{r-1}{s}$. Stage 2 tests positive samples (prob $p$) or negative samples where all $r-1$ containing pools tested positive. A pool with a negative sample tests positive if $\ge 1$ of the other $s-1$ samples are positive (prob $1-(1-p)^{s-1}$). Assuming independence across rounds, the probability all $r-1$ pools test positive is $(1-(1-p)^{s-1})^{r-1}$.
+
+\subsection{Lower Bound for Two-stage Group Testing}
+
+\textbf{Lemma 1 (Lower Bound \cite{Littlestone2006}):} For conservative two-stage group testing, the expected normalized tests $T^{\text{T.S. opt.}}(p)$ are lower bounded:
+\begin{enumerate}
+    \item $T^{\text{T.S. opt.}}(p) \ge 1$ for $p \ge 0.382$;
+    \item $T^{\text{T.S. opt.}}(p) \ge \frac{1}{g(p)}(\ln g(p) + 1)$ for $p < 0.171$;
+    \item $T^{\text{T.S. opt.}}(p) \ge p + \frac{1}{f(p)}(\ln((1 - p)f(p)) + 1)$, otherwise,
+\end{enumerate}
+where $f(p) = \max_{w\ge 2} \{-w\ln(1 - (1 - p)^{w-1})\}$ and $g(p) = \max_{w\ge 2} \{-w\ln(1 - (1 - p)^{w})\}$, with $w$ being pool size.
+
+\subsection{Optimizing Doubly Constant Algorithm}
+
+Focusing on Doubly Constant, we denote tests as $T(p, r, s)$:
+\begin{equation} 
+T(p, r, s) = \frac{r - 1}{s} + p + (1 - p)(1 - (1 - p)^{s-1})^{r-1}. 
+\label{eq:doubly_constant_T}
+\end{equation}
+With constraints $s \le s_{\text{max}}, r \le r_{\text{max}}$, minimizing $T(p, r, s)$ w.r.t $s$ gives the condition for optimal $s^*(p,r)$:
+\begin{equation}
+s^2 (1-p)^s \ln(1-p) \left(1-(1-p)^{s-1}\right)^{r-2} + 1 = 0, \quad s \le s_{\text{max}}.
+\label{eq:optimal_s_condition}
+\end{equation}
+Equation (\ref{eq:optimal_s_condition}) is hard to solve. Lemma 2 approximates:
+
+\textbf{Lemma 2:} For small $p$, the minimum expected tests $T^*(p, r) = \min_s T(p,r,s)$ can be approximated by $\hat{T}(p, r) = T(p, r, \hat{s}(p, r))$, where the approximate optimal pool size is:
+\begin{equation}
+\hat{s}(p, r) = \min\left\{s_{\text{max}}, \left\lfloor 1 + p^{-\frac{r-1}{r}} \right\rceil \right\}.
+\label{eq:s_hat_approx}
+\end{equation}
+($\lfloor \cdot \rceil$ denotes rounding to nearest integer).
+
+\subsubsection*{Proof of Lemma 2}
+Approximate $\frac{\partial T(p, r, s)}{\partial s}$ for small $p$:
+\begin{align}
+\frac{\partial T}{\partial s} &= - \frac{r - 1}{s^2} - (r - 1)(1 - p)^s \ln(1 - p) \left(1 - (1 - p)^{s-1}\right)^{r-2} \\
+&\overset{(a)}{\approx} - \frac{r - 1}{s^2} - (r - 1)(1 - p)^s \ln(1 - p) (p(s - 1))^{r-2} \label{eq:approx_a}\ \\
+&\overset{(b)}{\approx} - \frac{r - 1}{s^2} + (r - 1)(1 - p)^s p^{r-1} (s - 1)^{r-2} \label{eq:approx_b}\ \\
+&\overset{(c)}{\approx} - \frac{r - 1}{s^2} + (r - 1) p^{r-1} (s - 1)^{r-2} \label{eq:approx_c}
+\end{align}
+Setting to zero gives $s^2 (s - 1)^{r-2} \approx p^{-(r-1)}$. Approximations use $p \ll 1$: (a) $1 - (1 - p)^{k} \approx pk$; (b) $\ln(1 - p) \approx -p$; (c) $(1 - p)^s \approx 1$. Approximating $s^2 \approx (s - 1)^2$ gives $(s-1)^r \approx p^{-(r-1)}$, so $s \approx 1 + p^{-\frac{r-1}{r}}$. Combining with $s \le s_{\text{max}}$ yields (\ref{eq:s_hat_approx}).
+
+\subsection{Heterogeneity Aware Two-Stage Group Testing}
+
+The heterogeneity-aware approach tests $C$ clusters separately using local prevalence $p_c$. Let $T^*(p)$ be the minimum expected tests (optimized over $r, s$ subject to constraints $r_{\text{max}}, s_{\text{max}}$). With cluster fraction $\alpha_c$, the overall expected normalized tests are:
+\begin{equation}
+T_{\text{aware}} = \sum_{c=1}^{C} \alpha_c T^*(p_c).
+\end{equation}
+This reduces tests compared to using average prevalence $p = \sum \alpha_c p_c$ if $T^*(p)$ is concave, by Jensen's inequality:
+\begin{equation}
+\sum_{c=1}^{C} \alpha_c T^*(p_c) \le T^*\left(\sum_{c=1}^{C} \alpha_c p_c\right) = T^*(p).
+\label{eq:jensen}
+\end{equation}
+The heterogeneous lower bound analysis uses $f(s_{\text{max}}, \bar{p}, \bar{\alpha})$ and $g(s_{\text{max}}, \bar{p}, \bar{\alpha})$, where $\bar{p}=(p_c)$, $\bar{\alpha}=(\alpha_c)$:
+\begin{equation}
+f(s_{\text{max}}, \bar{p}, \bar{\alpha}) = - \min_{\substack{w\in[2:s_{\text{max}}] \\\\ \sum w^{(c)}=w \\\\ w^{(c)} \in [0:\min\{w, \alpha_c N\}]}} \left\{ w \ln \left( 1 - \prod_{c=1}^C (1 - p_c)^{w^{(c)}} \right) \right\}
+\label{eq:f_hetero}
+\end{equation}
+\begin{equation}
+g(s_{\text{max}}, \bar{p}, \bar{\alpha}) = - \min_{\substack{w\in[2:s_{\text{max}}] \\\\ \sum w^{(c)}=w \\\\ w^{(c)} \in [0:\min\{w, \alpha_c N\}]}} \left\{ \sum_{c=1}^C w^{(c)} \ln \left( 1 - (1 - p_c)^{w^{(c)}-1} (1 - \min_{i} p_i)^{w-w^{(c)}} \right) \right\}
+\label{eq:g_hetero}
+\end{equation}
+($w$ = total pool size, $w^{(c)}$ = count from cluster $c$).
+
+\textbf{Lemma 3:} For small $p$, $\hat{T}(p, r)$ from (\ref{eq:T_approx}) can be further approximated by the concave function:
+\begin{equation}
+\hat{T}(p, r) \approx \frac{(r - 1)p^{(r-1)/r}}{1 + p^{(r-1)/r}} + p + (1 - p)p^{(r-1)/r}.
+\label{eq:lemma3_approx}
+\end{equation}
+
+\subsubsection*{Proof of Lemma 3}
+Substitute $\hat{s}(p, r) \approx 1 + p^{-\frac{r-1}{r}}$ into $T(p, r, \hat{s}(p, r))$:
+\begin{align}
+\hat{T}(p, r) &
+= \frac{r - 1}{1 + p^{-\frac{r-1}{r}}} + p + (1 - p)\left(1 - (1 - p)^{p^{-\frac{r-1}{r}}}\right)^{r-1} \\
+&\overset{(a)}{\approx} \frac{r - 1}{1 + p^{-\frac{r-1}{r}}} + p + (1 - p)\left(1 - (1 - p \cdot p^{-\frac{r-1}{r}})\right)^{r-1} \label{eq:lemma3_approx_a_corrected}\ \\
+&\overset{(b)}{\approx} \frac{(r - 1)p^{\frac{r-1}{r}}}{1 + p^{\frac{r-1}{r}}} + p + (1 - p) p^{\frac{r-1}{r}}. \label{eq:lemma3_approx_final}
+\end{align}
+Approximation (a) uses $(1-x)^k \approx 1-kx$ for small $x=p$. Approximation (b) uses another binomial approximation for the term $(1 - (\dots))^{r-1}$ assuming $p^{1/r} \ll 1$. The second derivative is:
+\begin{equation}
+\frac{\partial^2\hat{T}(p, r)}{\partial p^2} \approx - \frac{\frac{r-1}{r}p^{-\frac{2}{r}}}{(1+p^{\frac{r-1}{r}})^2} \left(2 + \frac{p^{-\frac{r-1}{r}}}{r}((2r-1)p+1)\right) - \frac{r-1}{r^2}p^{-\frac{r+1}{r}}((2r-1)p+1),
+\label{eq:second_deriv_lemma3_corrected}
+\end{equation}
+which is negative for $p>0, r\ge 2$, proving concavity.
+
+\subsection{Lower Bound for Heterogeneity-Aware Testing}
+
+\textbf{Theorem 1:} For $C$ clusters with prevalence $\bar{p}$ and fraction $\bar{\alpha}$, the minimum normalized tests $T^{\text{T.S. opt}}(\bar{p}, \bar{\alpha})$ using a conservative model is lower bounded by:
+\begin{enumerate}
+    \item $T^{\text{T.S. opt}} \ge \frac{1}{f(s_{\text{max}}, \bar{p}, \bar{\alpha})} (1 + \ln f(s_{\text{max}}, \bar{p}, \bar{\alpha}))$,
+    \item $T^{\text{T.S. opt}} \ge \sum_{c=1}^{C} p_c \alpha_c + \frac{1}{g(s_{\text{max}}, \bar{p}, \bar{\alpha})} \left( \sum_{c=1}^{C} \alpha_c \ln(1 - p_c) + \ln g(s_{\text{max}}, \bar{p}, \bar{\alpha}) + 1 \right)$,
+\end{enumerate}
+where $f$ and $g$ are defined in (\ref{eq:f_hetero}) and (\ref{eq:g_hetero}).
+
+
+\section{Results}
+% \input{results} - Replaced with content below
+% Add figures here
+The results along with the explanations are given in the presentation slides. The following figures are the ones that were shown in the slides.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/group_testing_comparison.png}
+    \caption{Comparison of expected normalized tests for various group testing algorithms (Dorfman, Bernoulli, CTS, Doubly Constant) versus prevalence $p$. Includes the theoretical lower bound and individual testing (upper bound).}
+    \label{fig:group_testing_comparison}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/doubly_constant_comprehensive_comparison.png}
+    \caption{Comparison of different strategies within the Doubly Constant framework, including optimal parameters, fixed $r=2$, fixed $r=20$, individual testing, and the theoretical lower bound.}
+    \label{fig:doubly_constant_comparison}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/doubly_constant_r2_comparison.png} \\
+    \includegraphics[width=0.8\textwidth]{../figures/doubly_constant_r3_comparison.png} \\
+    \includegraphics[width=0.8\textwidth]{../figures/doubly_constant_r4_comparison.png}
+    \caption{Comparison of numerically optimized vs. analytically approximated pool size ($s$) for Doubly Constant algorithm with fixed rounds $r=2$, $r=3$, and $r=4$.}
+    \label{fig:doubly_constant_approx_comparison}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.49\textwidth]{../figures/optimal_rounds_vs_prevalence.png}
+    \includegraphics[width=0.49\textwidth]{../figures/optimal_pool_size_vs_prevalence.png} \\
+    \includegraphics[width=0.8\textwidth]{../figures/expected_tests_vs_prevalence.png}
+    \caption{Optimal parameters for the Doubly Constant algorithm as a function of prevalence $p$: (Top Left) Optimal rounds $r^*$, (Top Right) Optimal pool size $s^*$, (Bottom) Expected normalized tests $T^*(p)$ compared to individual testing.}
+    \label{fig:optimal_params_vs_prevalence}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/comparative_analysis_alpha_p_0.05.png}
+    \caption{Comparison of heterogeneity-aware vs. unaware testing strategies for varying population distributions ($\\alpha$) at a fixed overall prevalence $p=0.05$.}
+    \label{fig:hetero_vs_unaware_alpha}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/heterogeneity_comparison.png}
+    \caption{Performance comparison of heterogeneity-aware testing under different heterogeneity profiles (Low, Medium, High) versus the unaware approach and theoretical lower bounds.}
+    \label{fig:heterogeneity_comparison}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/heterogeneity_aware_comparison_p0.05.png} \\
+    \includegraphics[width=0.8\textwidth]{../figures/heterogeneity_aware_comparison_p0.1.png} \\
+    \includegraphics[width=0.8\textwidth]{../figures/heterogeneity_aware_comparison_p0.15.png}
+    \caption{Comparison of different group testing algorithms (Dorfman, Bernoulli, CTS, Doubly Constant) under the heterogeneity-aware framework for fixed overall prevalence values $p=0.05$, $p=0.1$, and $p=0.15$, across Low, Medium, and High heterogeneity levels.}
+    \label{fig:hetero_aware_algos}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/rmax_comparison_medium_heterogeneity.png}
+    \caption{Effect of constraining the maximum number of rounds ($r_{\text{max}}$) on the performance of heterogeneity-aware testing under medium heterogeneity.}
+    \label{fig:rmax_comparison}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/smax_comparison_heterogeneity.png}
+    \caption{Effect of constraining the maximum pool size ($s_{\text{max}}$) on the performance and lower bound of heterogeneity-aware testing.}
+    \label{fig:smax_comparison}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/heterogeneity_lower_bounds.png}
+    \caption{Theoretical lower bound on the expected normalized number of tests for heterogeneity-aware testing under a specific profile (Medium heterogeneity assumed based on other plots).}
+    \label{fig:hetero_lower_bounds}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/prevalence_estimation_error_vs_tests.png}
+    \caption{Impact of prevalence estimation error on the expected number of tests for a fixed true prevalence $p=0.05$ under a high heterogeneity profile.}
+    \label{fig:estimation_error_fixed_p}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/prevalence_estimation_error_across_prevalence.png}
+    \caption{Relative impact of prevalence estimation error across different true prevalence rates, normalized to the optimal test count for each true prevalence.}
+    \label{fig:estimation_error_across_p}
+\end{figure}
+
+\section{New Idea}
+
+An alternative approach to define clusters for heterogeneity-aware testing involves using data-driven clustering algorithms directly on estimated or inferred individual sample prevalences, rather than relying on pre-defined risk categories. The goal is to dynamically group samples with similar risk profiles together, potentially leading to more effective pooling strategies compared to fixed heuristics.
+
+Several clustering methods were explored for this purpose, including K-Means, quantile-based clustering, Kernel Density Estimation (KDE) based clustering, and Gaussian Mixture Models (GMM). These algorithms were applied to simulated populations with varying individual prevalence distributions (e.g., bimodal, continuous).
+
+Based on simulations comparing the resulting testing efficiency (measured by the expected normalized number of tests), Gaussian Mixture Models (GMM) were found to be the most effective method. GMM's ability to model potentially overlapping, non-spherical clusters and estimate the underlying probability distribution of prevalences likely contributes to its superior performance in creating meaningful groups for heterogeneity-aware testing in this context. This suggests that using GMM to cluster samples based on their estimated risk could offer a robust and adaptive strategy for optimizing group testing protocols.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/clustering_method_comparison_bimodal.png}
+    \caption{Comparison of expected normalized tests using different clustering methods for a population with a bimodal prevalence distribution.}
+    \label{fig:clustering_bimodal}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/clustering_method_comparison_continuous.png}
+    \caption{Comparison of expected normalized tests using different clustering methods for a population with a continuous (beta) prevalence distribution.}
+    \label{fig:clustering_continuous}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figures/clustering_method_comparison_realistic.png}
+    \caption{Comparison of expected normalized tests using different clustering methods for a population with a realistic (multi-modal) prevalence distribution.}
+    \label{fig:clustering_realistic}
+\end{figure}
+
+\end{document} 
